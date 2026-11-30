@@ -1,0 +1,84 @@
+name: Rollback
+
+# Redeploys an existing Release to production and marks it as "Latest".
+# It does not touch the main branch: the code history stays as it is (see ADR 0006).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to deploy to production (e.g. v1.0.0)'
+        required: true
+        type: string
+      reason:
+        description: 'Why this rollback is happening (incident issue number or short description)'
+        required: false
+        type: string
+
+run-name: Rollback production to ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate target release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check tag format and release existence
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a release tag (expected vX.Y.Z)"
+            exit 1
+          fi
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null; then
+            echo "::error::Release $TAG does not exist"
+            exit 1
+          fi
+
+  rollback:
+    name: Deploy ${{ inputs.tag }} to production
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment:
+      name: production
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ inputs.tag }}
+    env:
+      TAG: ${{ inputs.tag }}
+      REASON: ${{ inputs.reason }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      # Reuses the exact artifacts published with the release: nothing is rebuilt.
+      - name: Download release artifacts
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.jar' --dir dist
+
+      - name: Deploy
+        run: |
+          chmod +x scripts/ci/deploy-production.sh
+          scripts/ci/deploy-production.sh "$TAG" dist
+
+      - name: Mark release as Latest
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest
+
+      - name: Summary
+        run: |
+          {
+            echo
+            echo "### Rollback"
+            echo "- Production now runs **${TAG}**, marked as Latest."
+            echo "- Reason: ${REASON:-not informed}"
+            echo "- Triggered by @${GITHUB_ACTOR}"
+          } >> "$GITHUB_STEP_SUMMARY"

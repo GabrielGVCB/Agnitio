@@ -1,0 +1,40 @@
+name: Mudança / nova regra
+description: Nova funcionalidade, regra de negócio ou mudança de configuração
+title: "feat: "
+labels: [ "enhancement" ]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: Qual problema ou necessidade motiva a mudança?
+    validations:
+      required: true
+  - type: textarea
+    id: rule
+    attributes:
+      label: Regra / comportamento esperado
+      description: Descreva a regra de forma verificável.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Como saber que está pronto? Inclua o teste automatizado esperado.
+      value: |
+        - [ ] Regra implementada na camada correta (domain/application/infrastructure)
+        - [ ] Teste automatizado que falha se a regra for removida
+        - [ ] CI verde
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risco da mudança
+      options:
+        - Baixo
+        - Médio
+        - Alto (pipeline, segurança, dados biométricos/LGPD, contratos de mensagem)
+    validations:
+      required: true
