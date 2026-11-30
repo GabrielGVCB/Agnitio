@@ -67,11 +67,12 @@ cd frontend && npm run dev
 
 ## Integração Contínua (CI)
 
-O pipeline fica em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) e roda no GitHub Actions a cada **push na `main`** e em todo **pull request para a `main`**. São dois jobs independentes, executados em paralelo em `ubuntu-latest`:
+O pipeline fica em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) e roda no GitHub Actions a cada **push na `main`** e em todo **pull request para a `main`**. São três jobs independentes, executados em paralelo em `ubuntu-latest`:
 
 | Job | O que faz | Quebra o build quando |
 |---|---|---|
 | **Backend Build, ArchUnit & Integration Tests** | Configura o JDK 25 (Eclipse Temurin) com cache do Maven e executa `./mvnw -B verify` no diretório `backend/` | Falha de compilação, teste unitário (domain/application), violação de regra de camadas no ArchUnit ou teste de integração com Testcontainers (Postgres, RabbitMQ, Redis, MinIO) |
+| **Vision Service Tests (pytest)** | Configura o Python 3.12, instala o `vision-service` com o extra `dev` e executa `pytest` | Falha em teste do serviço de visão (API, pool do banco, motor de faces determinístico) |
 | **Docker Compose Validation** | Executa `docker compose config --quiet` na raiz | O `docker-compose.yml` tem sintaxe ou configuração inválida |
 
 Para reproduzir localmente o que o CI verifica:
@@ -81,7 +82,7 @@ cd backend && ./mvnw -B verify   # mesmo comando do job de backend (requer Docke
 docker compose config --quiet    # mesma validação do job de compose
 ```
 
-> **Escopo atual:** o CI ainda não cobre o `vision-service` (pytest) nem o `frontend` (lint/build do Next.js). Esses testes devem ser rodados manualmente antes de abrir um PR.
+> **Escopo atual:** o CI ainda não cobre o `frontend` (lint/build do Next.js). Esse build deve ser verificado manualmente antes de abrir um PR.
 
 ## Entrega Contínua (CD), Releases e Rollback
 
