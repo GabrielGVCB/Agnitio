@@ -101,6 +101,66 @@ class EventTest {
     }
 
     @Test
+    void shouldAcceptRetentionDaysAtTheMaximum() {
+        Event event = Event.create(
+                EventId.generate(),
+                PhotographerId.generate(),
+                "Festival",
+                EventType.OTHER,
+                EventVisibility.PUBLIC,
+                null,
+                Event.BIOMETRIC_RETENTION_MAX_DAYS,
+                null,
+                null
+        );
+
+        assertThat(event.getBiometricRetentionDays()).isEqualTo(365);
+    }
+
+    @Test
+    void shouldFailWhenRetentionDaysExceedsMaximumOnCreate() {
+        assertThatThrownBy(() -> Event.create(
+                EventId.generate(),
+                PhotographerId.generate(),
+                "Festival",
+                EventType.OTHER,
+                EventVisibility.PUBLIC,
+                null,
+                366,
+                null,
+                null
+        )).isInstanceOf(InvalidEventException.class)
+                .hasMessageContaining("Biometric retention days must be at most 365");
+    }
+
+    @Test
+    void shouldFailWhenRetentionDaysExceedsMaximumOnUpdate() {
+        Event event = Event.create(
+                EventId.generate(),
+                PhotographerId.generate(),
+                "Festival",
+                EventType.OTHER,
+                EventVisibility.PUBLIC,
+                null,
+                90,
+                null,
+                null
+        );
+
+        assertThatThrownBy(() -> event.update(
+                "Festival",
+                EventType.OTHER,
+                EventVisibility.PUBLIC,
+                null,
+                10_000,
+                null,
+                null
+        )).isInstanceOf(InvalidEventException.class)
+                .hasMessageContaining("Biometric retention days must be at most 365");
+        assertThat(event.getBiometricRetentionDays()).isEqualTo(90);
+    }
+
+    @Test
     void shouldArchiveEvent() {
         Event event = Event.create(
                 EventId.generate(),

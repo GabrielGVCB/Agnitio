@@ -8,6 +8,11 @@ import java.util.Objects;
 
 public class Event {
     public static final int CITY_MAX_LENGTH = 120;
+    /**
+     * Upper bound for keeping facial embeddings of an event (LGPD data minimization).
+     * Mirrors the limit already enforced by the photographer dashboard.
+     */
+    public static final int BIOMETRIC_RETENTION_MAX_DAYS = 365;
 
     private final EventId id;
     private final PhotographerId photographerId;
@@ -155,6 +160,10 @@ public class Event {
     private static int validateRetentionDays(int days) {
         if (days < 1) {
             throw new InvalidEventException("Biometric retention days must be at least 1");
+        }
+        if (days > BIOMETRIC_RETENTION_MAX_DAYS) {
+            throw new InvalidEventException(
+                    "Biometric retention days must be at most " + BIOMETRIC_RETENTION_MAX_DAYS);
         }
         return days;
     }
