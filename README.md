@@ -83,6 +83,25 @@ docker compose config --quiet    # mesma validação do job de compose
 
 > **Escopo atual:** o CI ainda não cobre o `vision-service` (pytest) nem o `frontend` (lint/build do Next.js). Esses testes devem ser rodados manualmente antes de abrir um PR.
 
+## Entrega Contínua (CD), Releases e Rollback
+
+Detalhes e justificativas em [ADR 0006](docs/adr/0006-continuous-delivery-releases-and-rollback.md).
+
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| [`cd.yml`](.github/workflows/cd.yml) | Depois de cada execução **verde** do CI em push na `main` | Calcula a próxima versão pelos Conventional Commits (`feat` → minor, `fix` → patch, `!`/`BREAKING CHANGE` → major), empacota os JARs, **aguarda aprovação** no environment `production`, faz o deploy e publica a Release `vX.Y.Z` com os artefatos |
+| [`rollback.yml`](.github/workflows/rollback.yml) | Manual: *Actions → Rollback → Run workflow* | Recebe a tag de uma Release existente, **aguarda aprovação** em `production`, reimplanta os artefatos dela e a marca como **Latest**. Não altera a `main` |
+
+Fluxo de uma mudança: Issue → branch `feature/<issue>-<descricao>` a partir da `main` → PR com título em Conventional Commits e `Closes #<issue>` → CI verde e revisão → merge → CD → aprovação em `production` → Release.
+
+Para conferir localmente qual seria a próxima versão:
+
+```bash
+scripts/ci/next-version.sh
+```
+
+> O deploy é simulado ([`scripts/ci/deploy-production.sh`](scripts/ci/deploy-production.sh)): o projeto ainda não tem hospedagem, então o passo valida os artefatos e registra a versão implantada. A aprovação, a Release e o histórico de deployments são reais.
+
 ## Documentação Adicional
 
 - [Arquitetura Geral](docs/architecture.md)
@@ -91,6 +110,7 @@ docker compose config --quiet    # mesma validação do job de compose
 - [ADR 0003: Arquitetura de Observabilidade Distribuída](docs/adr/0003-observability-stack.md)
 - [ADR 0004: Reconhecimento Facial com pgvector e Conformidade LGPD](docs/adr/0004-facial-recognition-and-pgvector.md)
 - [ADR 0005: Acesso do Participante sem Conta e Busca Pública de Eventos](docs/adr/0005-participant-access-and-public-event-search.md)
+- [ADR 0006: Entrega Contínua, Releases Semânticas e Rollback](docs/adr/0006-continuous-delivery-releases-and-rollback.md)
 - [Contratos de Mensagens Assíncronas](docs/contracts/README.md)
 
 ## Licença

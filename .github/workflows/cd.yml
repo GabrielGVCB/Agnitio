@@ -1,0 +1,129 @@
+name: CD Pipeline
+
+# Continuous baseline: every push to main whose CI run succeeded is inspected; if it brings a
+# "feat" or "fix" (or a breaking change), a new semantic version is built, deployed to the
+# "production" environment (manual approval required) and published as a GitHub Release.
+on:
+  workflow_run:
+    workflows: [ "CI Pipeline" ]
+    types: [ completed ]
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+# Never run two production changes (release or rollback) at the same time.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Compute next version
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.next.outputs.release }}
+      version: ${{ steps.next.outputs.version }}
+      previous: ${{ steps.next.outputs.previous }}
+      sha: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Checkout commit validated by CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Compute version from Conventional Commits
+        id: next
+        run: |
+          chmod +x scripts/ci/next-version.sh
+          scripts/ci/next-version.sh "${{ github.event.workflow_run.head_sha }}" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Build release artifacts
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout commit validated by CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - name: Set up JDK 25 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      # Tests already passed in the CI run that triggered this pipeline.
+      - name: Package backend
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw -B package -DskipTests
+
+      - name: Collect artifacts
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp backend/photo-api/target/photo-api-*-exec.jar "dist/photo-api-${VERSION}.jar"
+          cp backend/image-worker/target/image-worker-*-exec.jar "dist/image-worker-${VERSION}.jar"
+          ls -l dist
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: dist/
+          retention-days: 7
+
+  deploy:
+    name: Deploy to production and publish release
+    needs: [ version, build ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment:
+      name: production
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.version.outputs.version }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS: ${{ needs.version.outputs.previous }}
+      SHA: ${{ needs.version.outputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout commit validated by CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: dist/
+
+      - name: Deploy
+        run: |
+          chmod +x scripts/ci/deploy-production.sh
+          scripts/ci/deploy-production.sh "$VERSION" dist
+
+      # The tag and the Release are created only after the deploy was approved and succeeded,
+      # so every Release is a baseline that actually reached production.
+      - name: Publish GitHub Release
+        run: |
+          notes_args=(--generate-notes)
+          if [[ -n "$PREVIOUS" ]]; then
+            notes_args+=(--notes-start-tag "$PREVIOUS")
+          fi
+          gh release create "$VERSION" dist/*.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "$VERSION" \
+            --latest \
+            "${notes_args[@]}"
+          echo "Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${VERSION}" >> "$GITHUB_STEP_SUMMARY"

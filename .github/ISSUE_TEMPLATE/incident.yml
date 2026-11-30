@@ -1,0 +1,40 @@
+name: Incidente em produção
+description: Defeito grave em produção que exige decisão (rollback, hotfix)
+title: "incident: "
+labels: [ "incident" ]
+body:
+  - type: textarea
+    id: defect
+    attributes:
+      label: Defeito
+      description: O que está quebrado em produção e qual o impacto para fotógrafos e participantes?
+    validations:
+      required: true
+  - type: input
+    id: affected
+    attributes:
+      label: Versão afetada
+      description: Tag da Release em produção quando o defeito foi descoberto (ex. v1.1.0)
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decisão tomada
+      description: Rollback para qual tag? Link da execução do workflow Rollback.
+    validations:
+      required: true
+  - type: input
+    id: approver
+    attributes:
+      label: Quem aprovou e quando
+      description: Revisor do environment production e data/hora da aprovação
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Plano para corrigir a main
+      description: Revert ou fix na main (via Issue + PR), nova Release, e quando retornar à versão oficial.
+    validations:
+      required: true

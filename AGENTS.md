@@ -191,7 +191,10 @@ cd backend && ./mvnw verify -DskipITs   # rápido: só unitários + ArchUnit (se
 scripts/run-backend.sh photo-api     # roda a API local com o .env carregado (idem: image-worker)
 cd vision-service && pytest          # testes Python
 cd frontend && npm run dev           # frontend local
+scripts/ci/next-version.sh           # próxima versão semântica calculada pelo CD (ADR 0006)
 ```
+
+Releases são geradas pelo `.github/workflows/cd.yml` a cada merge com `feat`/`fix` na `main` (com aprovação no environment `production`). Rollback: Actions → Rollback → Run workflow, informando a tag.
 
 ## Roteiro
 

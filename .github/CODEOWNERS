@@ -1,0 +1,9 @@
+# Owners are requested automatically as reviewers on every pull request that touches their paths.
+# Pipeline, release and rollback configuration are high-risk configuration items.
+
+*                       @GabrielGVCB
+
+/.github/               @GabrielGVCB
+/scripts/ci/            @GabrielGVCB
+/docs/adr/              @GabrielGVCB
+/docs/contracts/        @GabrielGVCB

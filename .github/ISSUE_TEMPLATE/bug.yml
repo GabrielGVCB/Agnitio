@@ -1,0 +1,24 @@
+name: Defeito
+description: Comportamento incorreto encontrado em desenvolvimento ou teste
+title: "fix: "
+labels: [ "bug" ]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versão
+      description: Release ou commit onde o defeito aparece (ex. v1.0.0)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado x obtido
+    validations:
+      required: true
