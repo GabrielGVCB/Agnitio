@@ -28,6 +28,31 @@ jobs:
           chmod +x mvnw
           ./mvnw -B verify
 
+  vision-service-test:
+    name: Vision Service Tests (pytest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: vision-service/pyproject.toml
+
+      # Only the "dev" extra: tests run on the deterministic face engine (tests/conftest.py),
+      # so the heavy "ml" extra (InsightFace + ONNX Runtime) is not needed here.
+      - name: Install dependencies
+        working-directory: vision-service
+        run: pip install ".[dev]"
+
+      - name: Run pytest
+        working-directory: vision-service
+        run: pytest -q
+
   docker-compose-validate:
     name: Docker Compose Validation
     runs-on: ubuntu-latest
